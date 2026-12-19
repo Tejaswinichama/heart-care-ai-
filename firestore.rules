@@ -1,0 +1,171 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.fullName is string && data.fullName.size() <= 100 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.dateOfBirthYear is int &&
+             (data.dateOfBirthYear == 0 || (data.dateOfBirthYear >= 1900 && data.dateOfBirthYear <= 2026)) &&
+             data.gender is string && data.gender in ['FEMALE', 'MALE', 'OTHER', 'UNSPECIFIED'] &&
+             data.bloodGroup is string && data.bloodGroup.size() <= 16 &&
+             data.emergencyContactName is string && data.emergencyContactName.size() <= 100 &&
+             data.emergencyContactPhone is string && data.emergencyContactPhone.size() <= 32 &&
+             data.physicianName is string && data.physicianName.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAssessment(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.age is int && data.age >= 18 && data.age <= 110 &&
+             data.sex is int && data.sex >= 0 && data.sex <= 1 &&
+             data.chestPainType is int && data.chestPainType >= 0 && data.chestPainType <= 3 &&
+             data.restingBp is int && data.restingBp >= 70 && data.restingBp <= 260 &&
+             data.cholesterol is int && data.cholesterol >= 80 && data.cholesterol <= 650 &&
+             data.fastingBloodSugarHigh is bool &&
+             data.restingEcg is int && data.restingEcg >= 0 && data.restingEcg <= 2 &&
+             data.maxHeartRate is int && data.maxHeartRate >= 50 && data.maxHeartRate <= 240 &&
+             data.exerciseAngina is bool &&
+             data.oldpeak is number && data.oldpeak >= 0 && data.oldpeak <= 8 &&
+             data.stSlope is int && data.stSlope >= 0 && data.stSlope <= 2 &&
+             data.riskProbability is number && data.riskProbability >= 0 && data.riskProbability <= 1 &&
+             data.riskCategory is string && data.riskCategory in ['LOW', 'MODERATE', 'HIGH'] &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 100 &&
+             data.summaryText is string && data.summaryText.size() <= 1500 &&
+             data.aiInsight is string && data.aiInsight.size() <= 4000 &&
+             data.urgentSymptomsFlag is bool &&
+             data.topFactors is list && data.topFactors.size() <= 8 &&
+             (data.topFactors.size() == 0 || data.topFactors[0] is string) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVital(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.systolicBp is int && data.systolicBp >= 60 && data.systolicBp <= 280 &&
+             data.diastolicBp is int && data.diastolicBp >= 30 && data.diastolicBp <= 180 &&
+             data.heartRate is int && data.heartRate >= 30 && data.heartRate <= 240 &&
+             data.note is string && data.note.size() <= 200 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'email', 'dateOfBirthYear',
+                         'gender', 'bloodGroup', 'emergencyContactName',
+                         'emergencyContactPhone', 'physicianName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'email', 'dateOfBirthYear',
+                         'gender', 'bloodGroup', 'emergencyContactName',
+                         'emergencyContactPhone', 'physicianName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'fullName', 'email', 'dateOfBirthYear', 'gender',
+                         'bloodGroup', 'emergencyContactName', 'emergencyContactPhone',
+                         'physicianName', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /assessments/{assessmentId} {
+        allow get: if isOwner(userId) && isValidId(assessmentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(assessmentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'age', 'sex', 'chestPainType', 'restingBp',
+                           'cholesterol', 'fastingBloodSugarHigh', 'restingEcg',
+                           'maxHeartRate', 'exerciseAngina', 'oldpeak', 'stSlope',
+                           'riskProbability', 'riskCategory', 'modelName', 'summaryText',
+                           'aiInsight', 'urgentSymptomsFlag', 'topFactors', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'age', 'sex', 'chestPainType', 'restingBp',
+                           'cholesterol', 'fastingBloodSugarHigh', 'restingEcg',
+                           'maxHeartRate', 'exerciseAngina', 'oldpeak', 'stSlope',
+                           'riskProbability', 'riskCategory', 'modelName', 'summaryText',
+                           'aiInsight', 'urgentSymptomsFlag', 'topFactors', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAssessment(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(assessmentId) &&
+                         isValidAssessment(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['aiInsight', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(assessmentId);
+      }
+
+      match /vitals/{vitalId} {
+        allow get: if isOwner(userId) && isValidId(vitalId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(vitalId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'systolicBp', 'diastolicBp', 'heartRate', 'note', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'systolicBp', 'diastolicBp', 'heartRate', 'note', 'createdAt'
+                         ]) &&
+                         isValidVital(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(vitalId);
+      }
+    }
+  }
+}

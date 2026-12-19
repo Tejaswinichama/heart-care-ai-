@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "PatientProfile": {
+      "title": "PatientProfile",
+      "description": "Private patient profile details and emergency contact information scoped to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase Auth UID matching document ID." },
+        "fullName": { "type": "string", "description": "Patient display name (0-100 chars)." },
+        "email": { "type": "string", "description": "Patient email address from Google Sign-In (0-160 chars)." },
+        "dateOfBirthYear": { "type": "integer", "description": "Birth year (0 if unset, or 1900-2026)." },
+        "gender": { "type": "string", "enum": ["FEMALE", "MALE", "OTHER", "UNSPECIFIED"] },
+        "bloodGroup": { "type": "string", "description": "Optional blood group label (0-16 chars)." },
+        "emergencyContactName": { "type": "string", "description": "Emergency contact name (0-100 chars)." },
+        "emergencyContactPhone": { "type": "string", "description": "Emergency contact phone (0-32 chars)." },
+        "physicianName": { "type": "string", "description": "Primary physician or cardiologist name (0-100 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "fullName", "email", "dateOfBirthYear", "gender", "bloodGroup", "emergencyContactName", "emergencyContactPhone", "physicianName", "createdAt", "updatedAt"]
+    },
+    "RiskAssessment": {
+      "title": "RiskAssessment",
+      "description": "Clinical heart disease risk screening snapshot and validated logistic regression prediction output.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "age": { "type": "integer" },
+        "sex": { "type": "integer", "description": "0 = Female, 1 = Male" },
+        "chestPainType": { "type": "integer", "description": "0=Typical Angina, 1=Atypical Angina, 2=Non-Anginal, 3=Asymptomatic" },
+        "restingBp": { "type": "integer", "description": "Resting systolic blood pressure in mmHg (70-260)." },
+        "cholesterol": { "type": "integer", "description": "Serum cholesterol in mg/dL (80-650)." },
+        "fastingBloodSugarHigh": { "type": "boolean", "description": "True if fasting blood sugar > 120 mg/dL." },
+        "restingEcg": { "type": "integer", "description": "0=Normal, 1=ST-T abnormality, 2=LVH." },
+        "maxHeartRate": { "type": "integer", "description": "Maximum achieved heart rate in bpm (50-240)." },
+        "exerciseAngina": { "type": "boolean", "description": "True if exercise-induced angina present." },
+        "oldpeak": { "type": "number", "description": "ST depression induced by exercise relative to rest (0.0-8.0)." },
+        "stSlope": { "type": "integer", "description": "0=Upsloping, 1=Flat, 2=Downsloping." },
+        "riskProbability": { "type": "number", "description": "ML logistic regression probability estimate (0.0-1.0)." },
+        "riskCategory": { "type": "string", "enum": ["LOW", "MODERATE", "HIGH"] },
+        "modelName": { "type": "string" },
+        "summaryText": { "type": "string" },
+        "aiInsight": { "type": "string" },
+        "urgentSymptomsFlag": { "type": "boolean" },
+        "topFactors": { "type": "array", "description": "Up to 8 top contributing risk factor descriptions." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "age", "sex", "chestPainType", "restingBp", "cholesterol", "fastingBloodSugarHigh", "restingEcg", "maxHeartRate", "exerciseAngina", "oldpeak", "stSlope", "riskProbability", "riskCategory", "modelName", "summaryText", "aiInsight", "urgentSymptomsFlag", "topFactors", "createdAt", "updatedAt"]
+    },
+    "VitalRecord": {
+      "title": "VitalRecord",
+      "description": "Blood pressure and resting heart rate log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "systolicBp": { "type": "integer", "description": "Systolic blood pressure mmHg (60-280)." },
+        "diastolicBp": { "type": "integer", "description": "Diastolic blood pressure mmHg (30-180)." },
+        "heartRate": { "type": "integer", "description": "Heart rate bpm (30-240)." },
+        "note": { "type": "string", "description": "Optional short context note (0-200 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "systolicBp", "diastolicBp", "heartRate", "note", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PatientProfile" },
+      "description": "Per-user private patient profile."
+    },
+    "/users/{userId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/RiskAssessment" },
+      "description": "Per-user heart disease risk assessments and ML predictions."
+    },
+    "/users/{userId}/vitals/{vitalId}": {
+      "schema": { "$ref": "#/entities/VitalRecord" },
+      "description": "Per-user blood pressure and heart rate logs."
+    }
+  }
+}

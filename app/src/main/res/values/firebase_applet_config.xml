@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-heartcar-670b56fa-d76e-40e9-8978-3e923ae954a6</string>
+    <string name="recaptcha_site_key" translatable="false">6LdvdksuAAAAAFtt08nrP54WLG3PzYIOggkSlovz</string>
+</resources>

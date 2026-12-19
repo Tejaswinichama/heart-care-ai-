@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">HeartCare AI</string>
+    <string name="tagline">Preventive Heart Risk Screening</string>
+    <string name="disclaimer_short">Screening estimate only — not a medical diagnosis or prescription.</string>
+    <string name="emergency_number">911</string>
+    <string name="nav_home">Dashboard</string>
+    <string name="nav_assess">Assess</string>
+    <string name="nav_history">History</string>
+    <string name="nav_learn">Guide</string>
+    <string name="nav_profile">Profile</string>
+</resources>
