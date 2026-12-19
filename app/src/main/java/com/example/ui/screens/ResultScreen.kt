@@ -151,19 +151,20 @@ fun ResultScreen(
         // Main Risk Gauge Card
         item {
             Card(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(22.dp).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    RiskGaugeArc(
+                    com.example.ui.components.RiskGaugeArc(
                         probability = assessment.riskProbability,
                         category = assessment.categoryEnum,
-                        size = 180.dp,
+                        size = 188.dp,
                         strokeWidth = 17.dp
                     )
                     Spacer(Modifier.height(10.dp))
@@ -180,7 +181,9 @@ fun ResultScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(16.dp))
+                    com.example.ui.components.RiskSpectrumBar(probability = assessment.riskProbability)
+                    Spacer(Modifier.height(12.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(50)

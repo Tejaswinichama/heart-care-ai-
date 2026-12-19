@@ -23,10 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -57,12 +59,16 @@ import com.example.data.model.PatientProfile
 import com.example.data.model.RiskAssessment
 import com.example.data.model.VitalRecord
 import com.example.ui.components.BloodPressureTrendChart
+import com.example.ui.components.EcgPulseDecoration
 import com.example.ui.components.MedicalDisclaimerBanner
 import com.example.ui.components.RiskBadgePill
 import com.example.ui.components.RiskGaugeArc
+import com.example.ui.components.RiskSpectrumBar
 import com.example.ui.components.RiskTrendChart
 import com.example.ui.theme.RiskHigh
 import com.example.ui.theme.RiskHighContainer
+import com.example.ui.theme.TealPrimary
+import com.example.ui.theme.TealPrimaryDark
 import com.example.ui.viewmodel.DataUiState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -87,18 +93,24 @@ fun DashboardScreen(
     val displayName = profile?.fullName?.takeIf { it.isNotBlank() }
         ?: fallbackName.ifBlank { "Patient" }
     val firstName = displayName.substringBefore(" ")
+    val initials = displayName.trim().split(Regex("\\s+"))
+        .take(2)
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
+        .ifBlank { "HC" }
 
     val assessments = (assessmentsState as? DataUiState.Success)?.data.orEmpty()
     val vitals = (vitalsState as? DataUiState.Success)?.data.orEmpty()
     val latestAssessment = assessments.firstOrNull()
     val latestVital = vitals.firstOrNull()
+    val avgSys = if (vitals.isNotEmpty()) vitals.map { it.systolicBp }.average().toInt() else null
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header row
+        // Polished Header with patient initials chip
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -106,13 +118,21 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(shape = CircleShape, color = TealPrimary, modifier = Modifier.size(8.dp)) {}
+                        Text(
+                            text = "HeartCare AI · Preventive Care",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Welcome back,",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = firstName,
+                        text = "Hello, $firstName",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
@@ -128,14 +148,15 @@ fun DashboardScreen(
                         Surface(
                             shape = CircleShape,
                             color = RiskHighContainer,
-                            modifier = Modifier.size(38.dp)
+                            border = BorderStroke(1.dp, RiskHigh.copy(alpha = 0.25f)),
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Filled.Warning,
                                     contentDescription = "Emergency warning guide",
                                     tint = RiskHigh,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
@@ -146,15 +167,15 @@ fun DashboardScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(38.dp)
+                            color = TealPrimary,
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Filled.Person,
-                                    contentDescription = "Open patient profile",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                                Text(
+                                    text = initials,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
                                 )
                             }
                         }
@@ -166,11 +187,11 @@ fun DashboardScreen(
         // Hero Banner with Start New Heart Assessment CTA
         item {
             Card(
-                shape = RoundedCornerShape(24.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = RoundedCornerShape(26.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Box(modifier = Modifier.fillMaxWidth().height(198.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().height(206.dp)) {
                     Image(
                         painter = painterResource(id = R.drawable.img_hero_cardiac),
                         contentDescription = "HeartCare AI cardiac screening banner",
@@ -183,12 +204,20 @@ fun DashboardScreen(
                             .background(
                                 Brush.horizontalGradient(
                                     colorStops = arrayOf(
-                                        0.0f to Color.White.copy(alpha = 0.96f),
-                                        0.56f to Color.White.copy(alpha = 0.88f),
-                                        1.0f to Color.Transparent
+                                        0.0f to Color.White.copy(alpha = 0.97f),
+                                        0.58f to Color.White.copy(alpha = 0.86f),
+                                        1.0f to TealPrimaryDark.copy(alpha = 0.08f)
                                     )
                                 )
                             )
+                    )
+                    EcgPulseDecoration(
+                        color = TealPrimary.copy(alpha = 0.16f),
+                        modifier = Modifier
+                            .fillMaxWidth(0.55f)
+                            .height(38.dp)
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 10.dp, bottom = 10.dp)
                     )
                     Column(
                         modifier = Modifier
@@ -196,13 +225,13 @@ fun DashboardScreen(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth(0.70f)) {
+                        Column(modifier = Modifier.fillMaxWidth(0.72f)) {
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
-                                    text = "ML Risk Screening",
+                                    text = "Cleveland-11 ML Model",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -218,7 +247,7 @@ fun DashboardScreen(
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Guided 3-step clinical screening with instant breakdown & PDF export.",
+                                text = "Guided 3-step clinical screening with instant risk factors & PDF export.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF476273)
                             )
@@ -226,9 +255,8 @@ fun DashboardScreen(
                         Button(
                             onClick = onStartAssessment,
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            ),
+                            colors = ButtonDefaults.buttonColors(containerColor = TealPrimary),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
                             modifier = Modifier.testTag("start_assessment_button")
                         ) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -237,6 +265,36 @@ fun DashboardScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Quick Stats Strip
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MiniStatPill(
+                    label = "Screenings",
+                    value = "${assessments.size}",
+                    icon = Icons.Filled.Analytics,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenHistory
+                )
+                MiniStatPill(
+                    label = "Avg Sys BP",
+                    value = avgSys?.let { "$it" } ?: "—",
+                    icon = Icons.Filled.MonitorHeart,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenLogVital
+                )
+                MiniStatPill(
+                    label = "Vital Logs",
+                    value = "${vitals.size}",
+                    icon = Icons.Filled.ShowChart,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenHistory
+                )
             }
         }
 
@@ -273,11 +331,12 @@ fun DashboardScreen(
             }
         }
 
-        // Latest Assessment Summary Card
+        // Latest Assessment Summary Card with Risk Spectrum Bar
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -325,6 +384,7 @@ fun DashboardScreen(
                                 OutlinedButton(
                                     onClick = onLoadSampleData,
                                     enabled = !isSaving,
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.testTag("load_sample_data_button")
                                 ) {
                                     Text(if (isSaving) "Loading..." else "Load Sample Test Records")
@@ -332,49 +392,54 @@ fun DashboardScreen(
                             }
                         }
                         else -> {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .clickable { onOpenAssessment(latestAssessment) },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    .clickable { onOpenAssessment(latestAssessment) }
                             ) {
-                                RiskGaugeArc(
-                                    probability = latestAssessment.riskProbability,
-                                    category = latestAssessment.categoryEnum,
-                                    size = 112.dp,
-                                    strokeWidth = 11.dp
-                                )
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        text = formatDate(latestAssessment.createdAt?.toDate()),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    RiskGaugeArc(
+                                        probability = latestAssessment.riskProbability,
+                                        category = latestAssessment.categoryEnum,
+                                        size = 114.dp,
+                                        strokeWidth = 11.dp
                                     )
-                                    Text(
-                                        text = latestAssessment.summaryText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 3,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(
-                                            text = "View full report & PDF",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            text = formatDate(latestAssessment.createdAt?.toDate()),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        Spacer(Modifier.width(4.dp))
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.ArrowForward,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
+                                        Text(
+                                            text = latestAssessment.summaryText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
                                         )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = "View full report & PDF",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.ArrowForward,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                     }
                                 }
+                                Spacer(Modifier.height(14.dp))
+                                RiskSpectrumBar(probability = latestAssessment.riskProbability)
                             }
                         }
                     }
@@ -412,6 +477,7 @@ fun DashboardScreen(
             OutlinedButton(
                 onClick = onOpenLogVital,
                 shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("log_vital_button")
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -425,6 +491,7 @@ fun DashboardScreen(
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -445,6 +512,7 @@ fun DashboardScreen(
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -491,28 +559,78 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun MiniStatPill(
+    label: String,
+    value: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun VitalMetricCard(
     title: String,
     value: String,
     unit: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = modifier.clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
@@ -545,6 +663,7 @@ private fun RecentReportRow(
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Row(
